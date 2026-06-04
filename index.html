@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<!-- Lock the 600x600 viewport per MRBD web app spec -->
+<meta name="viewport" content="width=600, height=600, initial-scale=1.0, user-scalable=no">
+<title>Property Glance</title>
+
+<link rel="icon" href="icons/icon-96.png" sizes="96x96">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png" sizes="180x180">
+<link rel="manifest" href="manifest.webmanifest">
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+
+<style>
+  /* ─────────────────────────────────────────────────────────────
+     ADDITIVE WAVEGUIDE DISPLAY RULES (Meta Ray-Ban Display)
+     - Pure black (#000) renders as fully TRANSPARENT on the lens.
+     - Only bright, high-contrast colors add light and are visible.
+     - Fixed 600x600 viewport, no scrolling.
+     - Body text >= 16px, primary content 20-24px+.
+     ───────────────────────────────────────────────────────────── */
+  :root{
+    --amber:#FFC24B;     /* hero data */
+    --amber-2:#FFD98A;
+    --white:#FFFFFF;
+    --soft:#BFD0CC;      /* secondary, still bright */
+    --cyan:#00D4FF;      /* focus + system chrome (matches MRBD focus convention) */
+    --line:rgba(255,255,255,.22);
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  html,body{width:600px;height:600px;overflow:hidden;background:#000;}
+  body{
+    font-family:'Saira Condensed',sans-serif;
+    color:var(--white);
+    -webkit-font-smoothing:antialiased;
+    position:relative;
+    user-select:none;
+  }
+  /* When previewed off-glasses (phone/desktop), center & scale the 600px stage */
+  @media (max-width:620px),(max-height:640px){
+    html,body{width:100vw;height:100vh;}
+    #stage{transform:translate(-50%,-50%) scale(var(--fit,1));}
+  }
+  #stage{
+    position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
+    width:600px;height:600px;transform-origin:center center;
+  }
+
+  .mono{font-family:'JetBrains Mono',monospace;}
+
+  /* ── status strip ── */
+  .status{position:absolute;top:22px;left:26px;right:26px;display:flex;
+    justify-content:space-between;font-size:16px;letter-spacing:.1em;color:var(--cyan);}
+  .status .l,.status .r{display:flex;gap:18px;align-items:center}
+  .lock{display:inline-flex;gap:8px;align-items:center;color:var(--amber)}
+  .dot{width:8px;height:8px;border-radius:50%;background:var(--amber);
+    box-shadow:0 0 10px var(--amber);animation:pulse 1.6s infinite}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.2}}
+
+  /* ── reticle ── */
+  .reticle{position:absolute;left:50%;top:30%;width:76px;height:76px;
+    transform:translate(-50%,-50%)}
+  .reticle b{position:absolute;width:18px;height:18px;border:3px solid var(--amber);
+    filter:drop-shadow(0 0 5px rgba(255,194,75,.8))}
+  .reticle .tl{top:0;left:0;border-right:0;border-bottom:0}
+  .reticle .tr{top:0;right:0;border-left:0;border-bottom:0}
+  .reticle .bl{bottom:0;left:0;border-right:0;border-top:0}
+  .reticle .br{bottom:0;right:0;border-left:0;border-top:0}
+  .reticle.relock{animation:lockIn .45s ease}
+  @keyframes lockIn{from{transform:translate(-50%,-50%) scale(1.6);opacity:0}
+    to{transform:translate(-50%,-50%) scale(1);opacity:1}}
+
+  /* ── scan sweep ── */
+  .sweep{position:absolute;left:26px;right:26px;top:0;height:3px;
+    background:linear-gradient(90deg,transparent,var(--cyan),transparent);
+    box-shadow:0 0 14px var(--cyan);opacity:0}
+  .sweep.go{animation:scan .5s ease-out}
+  @keyframes scan{0%{opacity:1;top:120px}100%{opacity:0;top:560px}}
+
+  /* ── property card (NO panel fill — additive display) ── */
+  .card{position:absolute;left:26px;right:26px;bottom:118px;}
+  .addr{font-weight:600;font-size:30px;line-height:1;color:var(--white)}
+  .city{font-size:17px;letter-spacing:.06em;color:var(--soft);margin-top:6px}
+  .src{position:absolute;right:0;top:2px;font-size:13px;letter-spacing:.14em;color:var(--cyan)}
+
+  .vrow{display:flex;justify-content:space-between;align-items:flex-end;
+    margin:18px 0;padding:16px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+  .vlabel{font-size:15px;letter-spacing:.16em;color:var(--soft)}
+  .value{font-weight:700;font-size:64px;line-height:.82;color:var(--amber);
+    text-shadow:0 0 22px rgba(255,194,75,.30)}
+  .sale{text-align:right;font-size:16px;color:var(--soft);line-height:1.5}
+  .sale b{display:block;font-size:22px;color:var(--white);font-weight:600}
+
+  .stats{display:flex;gap:14px}
+  .stat{flex:1;text-align:center}
+  .stat .n{font-weight:600;font-size:26px;color:var(--white)}
+  .stat .k{font-size:13px;letter-spacing:.12em;color:var(--soft);margin-top:2px}
+
+  /* ── focusable control bar (Neural Band / captouch → arrows + Enter) ── */
+  .bar{position:absolute;left:26px;right:26px;bottom:24px;display:flex;gap:14px}
+  .focusable{flex:1;min-height:78px;background:transparent;color:var(--white);
+    border:2px solid var(--line);border-radius:12px;
+    font-family:'JetBrains Mono',monospace;font-size:16px;letter-spacing:.08em;
+    text-transform:uppercase;display:flex;align-items:center;justify-content:center;
+    transition:all 140ms ease;cursor:pointer}
+  .focusable:focus{outline:none;border-color:var(--cyan);color:var(--cyan);
+    box-shadow:0 0 22px rgba(0,212,255,.45)}
+
+  /* ── start / permission gate ── */
+  .gate{position:absolute;inset:0;display:flex;flex-direction:column;
+    align-items:center;justify-content:center;gap:26px;padding:40px;text-align:center}
+  .gate h1{font-weight:700;font-size:46px;letter-spacing:.02em;color:var(--white)}
+  .gate h1 span{color:var(--amber)}
+  .gate p{font-size:17px;color:var(--soft);max-width:430px;line-height:1.5}
+  .gate .focusable{max-width:360px;height:90px;font-size:18px}
+  .hidden{display:none!important}
+
+  .toast{position:absolute;left:26px;right:26px;bottom:118px;text-align:center;
+    font-family:'JetBrains Mono',monospace;font-size:16px;color:var(--cyan);line-height:1.5}
+</style>
+</head>
+<body>
+<div id="stage">
+
+  <!-- START / PERMISSION GATE -->
+  <div class="gate" id="gate">
+    <h1>PROPERTY<span> GLANCE</span></h1>
+    <p>Look at a house and lock its address, value, last sale, beds/baths, lot and year — read out on the lens.</p>
+    <button class="focusable" data-go="live" autofocus>● Live · GPS + Compass</button>
+    <button class="focusable" data-go="demo">▷ Demo · Sample Parcels</button>
+  </div>
+
+  <!-- MAIN HUD -->
+  <div id="hud" class="hidden">
+    <div class="sweep" id="sweep"></div>
+
+    <div class="status mono">
+      <div class="l"><span class="lock"><span class="dot"></span>LOCKED</span><span id="dist">—</span></div>
+      <div class="r"><span id="head">—</span><span id="gps">GPS</span></div>
+    </div>
+
+    <div class="reticle" id="reticle"><b class="tl"></b><b class="tr"></b><b class="bl"></b><b class="br"></b></div>
+
+    <div class="card" id="card">
+      <div class="src mono">AVM</div>
+      <div class="addr" id="addr">—</div>
+      <div class="city" id="city">—</div>
+
+      <div class="vrow">
+        <div>
+          <div class="vlabel mono">EST. VALUE</div>
+          <div class="value" id="value">—</div>
+        </div>
+        <div class="sale mono">LAST SALE<b id="lastPrice">—</b><span id="lastDate">—</span></div>
+      </div>
+
+      <div class="stats">
+        <div class="stat"><div class="n" id="beds">—</div><div class="k mono">BED / BATH</div></div>
+        <div class="stat"><div class="n" id="lot">—</div><div class="k mono">LOT</div></div>
+        <div class="stat"><div class="n" id="year">—</div><div class="k mono">BUILT</div></div>
+      </div>
+    </div>
+
+    <div class="toast hidden mono" id="toast"></div>
+
+    <div class="bar">
+      <button class="focusable" data-act="prev">◀ Prev</button>
+      <button class="focusable" data-act="relock">Re-lock</button>
+      <button class="focusable" data-act="next">Next ▶</button>
+    </div>
+  </div>
+
+</div>
+
+<!-- =================================================================
+     CONFIG  —  the only block you edit to go from demo → live
+     ================================================================= -->
+<script>
+const CONFIG = {
+  provider: 'demo',            // 'demo' | 'live'  (set by the start screen, or hardcode)
+  rayMaxMeters: 70,            // how far ahead the look-direction ray probes
+  rayStepMeters: 3,            // sampling resolution along the ray
+  // Live data — drop keys here. Endpoints marked VERIFY against current provider docs.
+  attomKey: '',                // ATTOM property API key  -> https://api.developer.attomdata.com
+  parcelKey: '',               // Regrid (or county GIS) parcels key -> https://regrid.com
+};
+</script>
+
+<!-- =================================================================
+     GEO  —  look-direction ray-cast (no camera, no ML, pure geometry)
+     ================================================================= -->
+<script>
+const R = 6371000; // earth radius m
+const rad = d => d*Math.PI/180, deg = r => r*180/Math.PI;
+
+// Project a point `dist` meters from (lat,lon) along compass `heading` (deg from N).
+function project(lat, lon, heading, dist){
+  const dlat = (dist*Math.cos(rad(heading)))/R;
+  const dlon = (dist*Math.sin(rad(heading)))/(R*Math.cos(rad(lat)));
+  return [lat + deg(dlat), lon + deg(dlon)];
+}
+
+// Ray-cast: step forward from the wearer along their look direction and collect
+// every parcel polygon the ray passes through, nearest first. This is what turns
+// "where I am + where I'm looking" into a ranked list of candidate houses — the
+// list the Prev/Next gestures cycle through to absorb GPS/compass error.
+function rayCast(lat, lon, heading, parcels){
+  const hits = [];
+  const seen = new Set();
+  for(let d=2; d<=CONFIG.rayMaxMeters; d+=CONFIG.rayStepMeters){
+    const [py,px] = project(lat, lon, heading, d);
+    for(const p of parcels){
+      if(seen.has(p.id)) continue;
+      if(pointInPoly(px, py, p.geometry)){ seen.add(p.id); hits.push({...p, dist:Math.round(d)}); }
+    }
+  }
+  return hits;
+}
+
+// Standard ray-casting point-in-polygon. geometry = array of [lon,lat] rings.
+function pointInPoly(x, y, rings){
+  let inside = false;
+  for(const ring of rings){
+    for(let i=0,j=ring.length-1; i<ring.length; j=i++){
+      const xi=ring[i][0], yi=ring[i][1], xj=ring[j][0], yj=ring[j][1];
+      if(((yi>y)!==(yj>y)) && (x < (xj-xi)*(y-yi)/(yj-yi)+xi)) inside=!inside;
+    }
+  }
+  return inside;
+}
+const compass16 = h => ["N","NNE","NE","ENE","E","ESE","SE","SSE","S","SSW","SW","WSW","W","WNW","NW","NNW"][Math.round(((h%360)/22.5))%16];
+</script>
+
+<!-- =================================================================
+     DATA PROVIDERS  —  swap demo ↔ live without touching the UI
+     ================================================================= -->
+<script>
+// Sample parcels (your turf). DEMO mode ignores geometry and just cycles these.
+const DEMO = [
+  {id:1, address:"16742 Coral Cay Ln", city:"Huntington Beach, CA 92649",
+   value:1845000, lastPrice:1120000, lastDate:"Apr 2017", beds:"4 / 3", lot:"6,200 sf", year:"1998"},
+  {id:2, address:"322 Termino Ave", city:"Long Beach, CA 90814",
+   value:1190000, lastPrice:742000, lastDate:"Sep 2015", beds:"3 / 2", lot:"4,800 sf", year:"1942"},
+  {id:3, address:"8 Saint Just Ave", city:"Newport Coast, CA 92657",
+   value:4280000, lastPrice:2950000, lastDate:"Jun 2019", beds:"5 / 5.5", lot:"9,400 sf", year:"2004"},
+  {id:4, address:"1147 Park Ave", city:"Seal Beach, CA 90740",
+   value:1620000, lastPrice:1620000, lastDate:"Feb 2024", beds:"3 / 2.5", lot:"3,100 sf", year:"1989"},
+];
+
+const DemoProvider = {
+  async candidates(){ return DEMO.slice(); }   // heading/GPS irrelevant in demo
+};
+
+// LIVE: parcels near the wearer → ray-cast to rank → enrich chosen parcel with property facts.
+const LiveProvider = {
+  _parcels: [], _at: null,
+  async candidates(lat, lon, heading){
+    await this._ensureParcels(lat, lon);
+    const ranked = rayCast(lat, lon, heading, this._parcels);
+    const out = [];
+    for(const p of ranked.slice(0,6)){
+      try{ out.push(await this._enrich(p)); }catch(e){ out.push(p); }
+    }
+    return out;
+  },
+  // Fetch parcels within ~150m once, cache until the wearer moves ~80m.
+  async _ensureParcels(lat, lon){
+    if(this._at && haversine(lat,lon,this._at[0],this._at[1])<80 && this._parcels.length) return;
+    if(!CONFIG.parcelKey){ throw new Error('NO_PARCEL_KEY'); }
+    // VERIFY endpoint/params against current Regrid docs:
+    const url = `https://app.regrid.com/api/v2/parcels/point?lat=${lat}&lon=${lon}&radius=150&token=${CONFIG.parcelKey}`;
+    const r = await fetch(url); const j = await r.json();
+    this._parcels = (j.parcels?.features||[]).map(f=>{
+      const x = f.properties?.fields || {};
+      return {
+        id: x.ogc_fid || x.parcelnumb || f.properties?.path,
+        address: f.properties?.headline || x.address,
+        city: [x.scity || x.city, x.state2, x.szip].filter(Boolean).join(', '),
+        geometry: f.geometry?.coordinates || [],
+      };
+    });
+    this._at = [lat, lon];
+  },
+  // Enrich with value / last sale / beds / lot / year. VERIFY against ATTOM docs.
+  async _enrich(p){
+    if(!CONFIG.attomKey || !p.address) return p;
+    const [a1, a2] = splitAddr(p.address, p.city);
+    const url = `https://api.gateway.attomdata.com/propertyapi/v1.0.0/property/detail?address1=${encodeURIComponent(a1)}&address2=${encodeURIComponent(a2)}`;
+    const r = await fetch(url, {headers:{apikey:CONFIG.attomKey, Accept:'application/json'}});
+    const d = (await r.json())?.property?.[0] || {};
+    return {
+      ...p,
+      value: d.avm?.amount?.value ?? d.assessment?.market?.mktttlvalue,
+      lastPrice: d.sale?.amount?.saleamt,
+      lastDate: d.sale?.salesearchdate ? fmtDate(d.sale.salesearchdate) : '—',
+      beds: `${d.building?.rooms?.beds ?? '—'} / ${d.building?.rooms?.bathstotal ?? '—'}`,
+      lot: d.lot?.lotsize2 ? `${Math.round(d.lot.lotsize2).toLocaleString()} sf` : '—',
+      year: d.summary?.yearbuilt ?? '—',
+    };
+  }
+};
+
+function haversine(a,b,c,d){const dLat=rad(c-a),dLon=rad(d-b);
+  const x=Math.sin(dLat/2)**2+Math.cos(rad(a))*Math.cos(rad(c))*Math.sin(dLon/2)**2;
+  return 2*R*Math.asin(Math.sqrt(x));}
+function splitAddr(addr, city){return [addr||'', city||''];}
+function fmtDate(s){const d=new Date(s);return isNaN(d)?s:d.toLocaleDateString('en-US',{month:'short',year:'numeric'});}
+</script>
+
+<!-- =================================================================
+     APP  —  sensors, focus/gesture nav, render
+     ================================================================= -->
+<script>
+const $ = id => document.getElementById(id);
+let heading = 0, pos = null, list = [], idx = 0, animId = 0, provider = DemoProvider;
+
+/* ---- start / permissions (must be inside a user gesture: Enter on a button) ---- */
+document.querySelectorAll('[data-go]').forEach(b=>{
+  b.addEventListener('click', async ()=>{
+    const mode = b.dataset.go;
+    CONFIG.provider = mode;
+    if(mode==='live'){
+      provider = LiveProvider;
+      await requestSensors();
+      startLocation();
+    }else{
+      provider = DemoProvider;
+    }
+    $('gate').classList.add('hidden');
+    $('hud').classList.remove('hidden');
+    focusFirst();
+    await relock();
+  });
+});
+
+async function requestSensors(){
+  return new Promise(res=>{
+    const go=()=>{ window.addEventListener('deviceorientation', onOrient); res(); };
+    if(typeof DeviceOrientationEvent!=='undefined' && typeof DeviceOrientationEvent.requestPermission==='function'){
+      DeviceOrientationEvent.requestPermission().then(s=>{ if(s==='granted') go(); else res(); }).catch(res);
+    }else{ go(); }  // glasses runtime + most Android grant automatically
+  });
+}
+function onOrient(e){
+  // Prefer true compass heading where available; alpha is compass on MRBD.
+  let h = (typeof e.webkitCompassHeading==='number') ? e.webkitCompassHeading
+        : (e.alpha!=null ? (360 - e.alpha) : heading);
+  heading = (h+360)%360;
+  $('head').textContent = `${Math.round(heading)}° ${compass16(heading)}`;
+}
+function startLocation(){
+  if(!navigator.geolocation){ $('gps').textContent='GPS ✕'; return; }
+  navigator.geolocation.watchPosition(
+    p=>{ pos=p.coords; $('gps').textContent='GPS ▲'; },
+    e=>{ $('gps').textContent='GPS ✕'; toast(e.code===1?'Location permission denied':'Waiting for GPS…'); },
+    { enableHighAccuracy:true, timeout:15000, maximumAge:5000 }
+  );
+}
+
+/* ---- the lock action ---- */
+async function relock(){
+  sweep(); reticleHit();
+  try{
+    if(CONFIG.provider==='live'){
+      if(!pos){ toast('Acquiring GPS… look at a house and re-lock'); return; }
+      list = await provider.candidates(pos.latitude, pos.longitude, heading);
+      if(!list.length){ toast('No parcel on that bearing — turn slightly & re-lock'); return; }
+    }else{
+      list = await provider.candidates();
+      heading = [247,112,305,68][idx%4]; $('head').textContent = `${heading}° ${compass16(heading)}`;
+    }
+    idx = Math.min(idx, list.length-1);
+    render(list[idx]);
+  }catch(err){
+    toast(err.message==='NO_PARCEL_KEY' ? 'Add a parcel API key in CONFIG to go live' : 'Lookup failed — check keys/network');
+  }
+}
+function cycle(step){ if(!list.length) return; idx=(idx+step+list.length)%list.length;
+  sweep(); reticleHit(); render(list[idx]); }
+
+/* ---- render ---- */
+function render(h){
+  hideToast();
+  $('addr').textContent = h.address || '—';
+  $('city').textContent = h.city || '—';
+  $('lastPrice').textContent = h.lastPrice!=null ? money(h.lastPrice) : '—';
+  $('lastDate').textContent = h.lastDate || '—';
+  $('beds').textContent = h.beds || '—';
+  $('lot').textContent = h.lot || '—';
+  $('year').textContent = h.year || '—';
+  $('dist').textContent = h.dist!=null ? `${h.dist} m` : '—';
+  countUp($('value'), h.value);
+}
+const money = n => '$'+Math.round(n).toLocaleString();
+function countUp(el, target){
+  if(target==null){ el.textContent='—'; return; }
+  const id=++animId, t0=performance.now(), dur=520;
+  (function step(t){ if(id!==animId) return;
+    const p=Math.min(1,(t-t0)/dur), e=1-Math.pow(1-p,3);
+    el.textContent = money(target*e);
+    if(p<1) requestAnimationFrame(step);
+  })(t0);
+}
+function sweep(){const s=$('sweep');s.classList.remove('go');void s.offsetWidth;s.classList.add('go');}
+function reticleHit(){const r=$('reticle');r.classList.remove('relock');void r.offsetWidth;r.classList.add('relock');}
+let toastT; function toast(m){const t=$('toast');t.textContent=m;t.classList.remove('hidden');
+  $('card').style.opacity=.25;clearTimeout(toastT);toastT=setTimeout(hideToast,4200);}
+function hideToast(){$('toast').classList.add('hidden');$('card').style.opacity=1;}
+
+/* ---- gesture / D-pad navigation (Neural Band + captouch → arrows + Enter) ---- */
+function focusables(){return Array.from(document.querySelectorAll('#hud .focusable:not(.hidden)'));}
+function focusFirst(){const f=focusables();if(f.length)(f[1]||f[0]).focus();}
+function moveFocus(dir){
+  const f=focusables(); if(!f.length)return;
+  let i=f.indexOf(document.activeElement); if(i===-1){f[0].focus();return;}
+  const n=(dir<0)?(i>0?i-1:f.length-1):(i<f.length-1?i+1:0);
+  f[n].focus();
+}
+document.addEventListener('keydown', e=>{
+  // gate screen: up/down move focus, enter selects
+  const onGate = !$('gate').classList.contains('hidden');
+  switch(e.key){
+    case 'ArrowLeft': case 'ArrowUp':   onGate?moveGate(-1):moveFocus(-1); break;
+    case 'ArrowRight':case 'ArrowDown': onGate?moveGate(1):moveFocus(1);  break;
+    case 'Enter':
+      if(document.activeElement?.classList.contains('focusable')){ document.activeElement.click(); }
+      break;
+    case 'Escape': if(!onGate){ $('hud').classList.add('hidden'); $('gate').classList.remove('hidden'); document.querySelector('[data-go=live]').focus(); } break;
+    default: return;
+  }
+  e.preventDefault();
+});
+function moveGate(dir){const f=Array.from(document.querySelectorAll('#gate .focusable'));
+  let i=f.indexOf(document.activeElement);i=(i+dir+f.length)%f.length;f[i].focus();}
+
+// control-bar actions
+document.querySelectorAll('[data-act]').forEach(b=>b.addEventListener('click',()=>{
+  const a=b.dataset.act; if(a==='next')cycle(1); else if(a==='prev')cycle(-1); else relock();
+}));
+
+// off-glasses preview: scale stage to fit, allow click
+(function fit(){const s=$('stage');const f=Math.min(innerWidth/600,innerHeight/600,1);
+  document.documentElement.style.setProperty('--fit',f);})();
+addEventListener('resize',()=>{const f=Math.min(innerWidth/600,innerHeight/600,1);
+  document.documentElement.style.setProperty('--fit',f);});
+</script>
+</body>
+</html>
